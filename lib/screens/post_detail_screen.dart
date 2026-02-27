@@ -1,263 +1,174 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:timeago/timeago.dart' as timeago;
 import '../models/post_model.dart';
+import '../providers/chat_provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/user_avatar.dart';
+import 'chat_screen.dart';
+import 'login_screen.dart';
 
 class PostDetailScreen extends StatelessWidget {
   final PostModel post;
-
   const PostDetailScreen({super.key, required this.post});
+
+  void _showLoginPrompt(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Login Required'),
+          content: const Text('You need to be logged in to contact the user.'),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Cancel'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            ElevatedButton(
+              child: const Text('Log In'),
+              onPressed: () {
+                Navigator.of(context).pop(); // Close the dialog
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _startChat(BuildContext context) {
+    final userProvider = context.read<UserProvider>();
+    if (!userProvider.isLoggedIn) {
+      _showLoginPrompt(context);
+      return;
+    }
+
+    if (userProvider.currentUser!.id == post.author.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You cannot start a chat with yourself.')),
+      );
+      return;
+    }
+
+    final chatProvider = context.read<ChatProvider>();
+    final thread = chatProvider.getOrCreateChatThread(
+      post: post,
+      currentUser: userProvider.currentUser!,
+      postAuthor: post.author,
+    );
+
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChatScreen(thread: thread),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isLost = post.type == PostType.lost;
-    final color = isLost ? AppColors.lost : AppColors.found;
+    final currentUser = context.watch<UserProvider>().currentUser;
+    final isMyPost = currentUser?.id == post.author.id;
+    final ctaText = post.type == PostType.found ? "C'est mon objet !" : "Je l'ai trouvé !";
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          // Hero image app bar
           SliverAppBar(
-            expandedHeight: 280,
+            expandedHeight: 250.0,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                post.title,
+                style: const TextStyle(shadows: [Shadow(blurRadius: 8)]),
+              ),
               background: post.imageUrl != null
-                  ? Image.network(
-                      post.imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: isDark ? AppColors.cardDark : AppColors.divider,
-                        child: const Icon(Icons.image_outlined, size: 64),
+                  ? Hero(
+                      tag: 'post_image_${post.id}',
+                      child: CachedNetworkImage(
+                        imageUrl: post.imageUrl!,
+                        fit: BoxFit.cover,
+                        color: Colors.black.withOpacity(0.3),
+                        colorBlendMode: BlendMode.darken,
+                        placeholder: (context, url) => Container(color: Colors.grey[300]),
+                        errorWidget: (context, url, error) => const Icon(Icons.error),
                       ),
                     )
-                  : Container(
-                      color: isLost ? AppColors.lostLight : AppColors.foundLight,
-                      child: Icon(
-                        isLost ? Icons.search_off_rounded : Icons.check_circle_rounded,
-                        size: 80,
-                        color: color.withOpacity(0.5),
-                      ),
-                    ),
+                  : Container(color: Colors.grey),
             ),
           ),
-
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Type badge + title
+                  // Post Type and Time
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Chip(
+                        label: Text(post.typeLabel),
+                        backgroundColor: post.type == PostType.lost ? AppColors.lostLight : AppColors.foundLight,
+                        labelStyle: TextStyle(
+                          color: post.type == PostType.lost ? AppColors.lostDark : AppColors.foundDark,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        timeago.format(post.timestamp),
+                        style: TextStyle(color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Title
+                  Text(post.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  // Author info
+                  ListTile(
+                    leading: UserAvatar(user: post.author, radius: 24),
+                    title: Text(post.author.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${post.author.department} • ${post.author.year}'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  const Divider(height: 32),
+                  // Description
+                  Text('Description', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(post.description, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
+                  const SizedBox(height: 24),
+                  // Location
+                  Text('Lieu', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          isLost ? '🔴 PERDU' : '🟢 TROUVÉ',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
+                      const Icon(Icons.location_on_outlined, size: 18, color: Colors.grey),
+                      const SizedBox(width: 8),
+                      Text(post.locationLabel, style: Theme.of(context).textTheme.bodyLarge),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    post.title,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description
-                  Text(
-                    post.description,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.6,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Info cards
-                  _InfoSection(
-                    title: 'Localisation',
-                    children: [
-                      _InfoRow(
-                          icon: Icons.stairs_outlined, label: 'Étage', value: post.floor),
-                      _InfoRow(
-                          icon: Icons.room_outlined, label: 'Salle / Lieu', value: post.room),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  if (post.contactInfo != null) ...[
-                    _InfoSection(
-                      title: 'Contact',
-                      children: [
-                        _InfoRow(
-                          icon: Icons.phone_outlined,
-                          label: 'Téléphone',
-                          value: post.contactInfo!,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Author
-                  _InfoSection(
-                    title: 'Publié par',
-                    children: [
-                      Row(
-                        children: [
-                          UserAvatar(user: post.author, radius: 22),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  post.author.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                Text(
-                                  '${post.author.department} • ${post.author.year}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? AppColors.textSecondaryDark
-                                        : AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-
-                  // CTA
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(isLost
-                              ? 'Merci de vouloir aider ! Contactez ${post.author.name}.'
-                              : 'Prouvez que l\'objet vous appartient pour le récupérer.'),
-                          behavior: SnackBarBehavior.floating,
-                          backgroundColor: color,
-                          duration: const Duration(seconds: 3),
-                        ),
-                      );
-                    },
-                    icon: Icon(isLost ? Icons.handshake_outlined : Icons.verified_outlined),
-                    label: Text(isLost ? 'J\'ai trouvé cet objet' : 'C\'est mon objet'),
-                  ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 40),
                 ],
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _InfoSection extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-
-  const _InfoSection({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.cardDark : AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.dividerDark : AppColors.divider,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon,
-              size: 16,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary),
-          const SizedBox(width: 8),
-          Text(
-            '$label: ',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+      bottomNavigationBar: !isMyPost
+          ? Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: ElevatedButton.icon(
+                onPressed: () => _startChat(context),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: Text(ctaText),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: post.type == PostType.found ? AppColors.found : AppColors.primary,
+                ),
               ),
-            ),
-          ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 }

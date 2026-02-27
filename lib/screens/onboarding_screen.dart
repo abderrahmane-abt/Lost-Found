@@ -21,7 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       bgColor: AppColors.lostLight,
       title: 'Tu as perdu quelque chose ?',
       subtitle: 'Publie une annonce en quelques secondes et laisse la communauté ESTSB t\'aider à retrouver ton affaire.',
-      emoji: '😟',
+      emoji: '',
     ),
     _OnboardingPage(
       icon: Icons.volunteer_activism_rounded,
@@ -29,7 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       bgColor: AppColors.foundLight,
       title: 'Tu as trouvé un objet ?',
       subtitle: 'Aide son propriétaire en signalant ta découverte. Un geste simple qui fait une grande différence.',
-      emoji: '🤝',
+      emoji: '',
     ),
     _OnboardingPage(
       icon: Icons.verified_user_rounded,
@@ -37,7 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       bgColor: Color(0xFFEFF6FF),
       title: 'Modéré et fiable',
       subtitle: 'Chaque publication est vérifiée par un admin avant d\'apparaître dans le fil. Contenu sûr garanti.',
-      emoji: '✅',
+      emoji: '',
     ),
     _OnboardingPage(
       icon: Icons.school_rounded,

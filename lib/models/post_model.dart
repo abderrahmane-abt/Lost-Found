@@ -46,9 +46,14 @@ class PostModel {
       room: locationParts.length > 1 ? locationParts[1] : 'N/A',
       imageUrl: json['image_url'],
       // Handle nested author profile if it exists, otherwise create a placeholder
-      author: json['author'] != null
-          ? UserModel.fromJson(json['author'])
-          : UserModel(id: json['author_id'], name: 'Unknown User', studentId: '', department: '', year: ''),
+      author: json['author'] != null ? UserModel.fromMap(json['author']) : UserModel(
+        id: json['author_id'] ?? 'unknown_author',
+        fullName: 'Unknown User',
+        email: 'unknown@ucd.ac.ma',
+        password: 'password',
+        major: 'N/A',
+        year: 'N/A',
+      ),
       // Parse enums from string
       status: PostStatus.values
           .firstWhere((e) => e.name == json['status'], orElse: () => PostStatus.pending),

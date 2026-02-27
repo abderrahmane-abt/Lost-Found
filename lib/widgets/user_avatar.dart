@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/user_model.dart';
 import '../theme/app_theme.dart';
@@ -10,10 +11,19 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (user.avatarUrl != null) {
+    ImageProvider? backgroundImage;
+    if (user.avatarUrl != null && user.avatarUrl!.isNotEmpty) {
+      if (user.avatarUrl!.startsWith('http')) {
+        backgroundImage = NetworkImage(user.avatarUrl!);
+      } else {
+        backgroundImage = FileImage(File(user.avatarUrl!));
+      }
+    }
+
+    if (backgroundImage != null) {
       return CircleAvatar(
         radius: radius,
-        backgroundImage: NetworkImage(user.avatarUrl!),
+        backgroundImage: backgroundImage,
         onBackgroundImageError: (_, __) {},
         child: null,
       );

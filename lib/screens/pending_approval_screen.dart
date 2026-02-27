@@ -1,7 +1,4 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/post_provider.dart';
 import '../theme/app_theme.dart';
 
 class PendingApprovalScreen extends StatefulWidget {
@@ -13,45 +10,6 @@ class PendingApprovalScreen extends StatefulWidget {
 }
 
 class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
-  late Timer _timer;
-  int _countdown = 8;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_countdown > 0) {
-        setState(() => _countdown--);
-      } else {
-        _timer.cancel();
-        _simulateAdminApproval();
-      }
-    });
-  }
-
-  void _simulateAdminApproval() {
-    if (!mounted) return;
-    // FIX: Changed from approvePost to updatePostStatus
-    context.read<PostProvider>().updatePostStatus(widget.postId, 'approved');
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Votre publication a été approuvée !'),
-        backgroundColor: AppColors.found,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,7 +29,23 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Approbation automatique dans: $_countdown secondes', textAlign: TextAlign.center),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 32.0),
+              child: Text(
+                'Un administrateur doit l\'approuver avant qu\'elle apparaisse sur le fil.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+                label: const Text('Retour'),
+              ),
+            ),
           ],
         ),
       ),
