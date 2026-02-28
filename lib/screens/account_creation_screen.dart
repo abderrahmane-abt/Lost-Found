@@ -123,7 +123,14 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
                     value: _selectedMajor,
                     hintText: 'Major',
                     prefixIcon: const Icon(Icons.school_outlined),
-                    items: _majors.map((major) => DropdownMenuItem(value: major, child: Text(major))).toList(),
+                    items: _majors
+                        .map((major) => DropdownMenuItem(
+                            value: major,
+                            child: Text(
+                              major,
+                              overflow: TextOverflow.ellipsis,
+                            )))
+                        .toList(),
                     onChanged: (newValue) => setState(() => _selectedMajor = newValue),
                     validator: (value) => value == null ? 'Please select your major' : null,
                   ),
@@ -202,6 +209,7 @@ class _AccountCreationScreenState extends State<AccountCreationScreen> {
             onChanged: onChanged,
             validator: validator,
             dropdownColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+            isExpanded: true,
             decoration: InputDecoration(
               hintText: hintText,
               prefixIcon: prefixIcon,
