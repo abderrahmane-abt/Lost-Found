@@ -11,7 +11,7 @@ import 'package:lost_found_estsb/main.dart';
 
 void main() {
   testWidgets('App boots to splash/onboarding flow', (WidgetTester tester) async {
-    await tester.pumpWidget(const LostFoundApp());
+    await tester.pumpWidget(const MyApp(isFirstLaunch: true));
     await tester.pump();
 
     expect(find.text('LOST & FOUND – ESTSB'), findsNothing);

@@ -19,6 +19,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _contactController = TextEditingController();
 
   PostType _selectedType = PostType.lost;
   String? _selectedFloor;
@@ -32,6 +33,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
+    _contactController.dispose();
     super.dispose();
   }
 
@@ -44,10 +46,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<void> _pickImage() async {
-    final pickedFile = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-    );
+    final pickedFile =
+        await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
     if (pickedFile != null) {
       setState(() => _selectedImage = File(pickedFile.path));
     }
@@ -58,9 +58,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
     if (_selectedType == PostType.found && _selectedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('An image is required for "Found" items.'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Une photo est obligatoire pour un objet trouvé.'),
+          backgroundColor: AppColors.lost,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
@@ -69,13 +72,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     setState(() => _isLoading = true);
 
     final user = context.read<UserProvider>().currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You must be logged in to post.')),
-      );
-      setState(() => _isLoading = false);
-      return;
-    }
+    if (user == null) return;
 
     final newPost = PostModel(
       id: '',
@@ -85,147 +82,398 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       floor: _selectedFloor!,
       room: _selectedRoom!,
       localImagePath: _selectedImage?.path,
+      contactInfo: _contactController.text.trim().isEmpty
+          ? null
+          : _contactController.text.trim(),
       author: user,
       status: PostStatus.pending,
       timestamp: DateTime.now(),
     );
 
     try {
-      final created = await context.read<PostProvider>().createPost(newPost);
-
+      await context.read<PostProvider>().createPost(newPost);
       if (!mounted) return;
-
-      // Pop back to home screen with a success flag
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create post: $e')),
+        SnackBar(content: Text('Erreur: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLost = _selectedType == PostType.lost;
+    final activeColor = isLost ? AppColors.lost : AppColors.found;
+
     return Scaffold(
+      backgroundColor:
+          isDark ? AppColors.backgroundDark : AppColors.background,
       appBar: AppBar(
         title: const Text('Publier une annonce'),
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildLabel('Type d\'annonce'),
-              const SizedBox(height: 8),
-              ToggleButtons(
-                isSelected: [_selectedType == PostType.lost, _selectedType == PostType.found],
-                onPressed: (index) {
-                  setState(() {
-                    _selectedType = index == 0 ? PostType.lost : PostType.found;
-                  });
-                },
-                borderRadius: BorderRadius.circular(12),
-                selectedColor: Colors.white,
-                fillColor: _selectedType == PostType.lost ? AppColors.lost : AppColors.found,
-                children: const [
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('🔴 PERDU')),
-                  Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('🟢 TROUVÉ')),
-                ],
-              ),
-              const SizedBox(height: 24),
-              _buildLabel('Titre'),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(hintText: 'Ex: Clés de voiture'),
-                validator: (v) => (v?.trim().isEmpty ?? true) ? 'Champ obligatoire' : null,
-              ),
-              const SizedBox(height: 16),
-              _buildLabel('Description'),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _descriptionController,
-                decoration: const InputDecoration(hintText: 'Donnez plus de détails...'),
-                maxLines: 4,
-                validator: (v) => (v?.trim().isEmpty ?? true) ? 'Champ obligatoire' : null,
-              ),
-              const SizedBox(height: 24),
-              _buildLabel('Image (obligatoire si "Trouvé")'),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: _pickImage,
-                child: Container(
-                  height: 150,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).inputDecorationTheme.fillColor,
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(12),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+          children: [
+            // ── Type selector ────────────────────────────────────────────
+            _SectionLabel(text: 'Type d\'annonce'),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _TypeButton(
+                    label: 'PERDU',
+                    icon: Icons.search_off_rounded,
+                    color: AppColors.lost,
+                    bgColor: isDark
+                        ? AppColors.lost.withOpacity(0.15)
+                        : AppColors.lostLight,
+                    isSelected: isLost,
+                    onTap: () =>
+                        setState(() => _selectedType = PostType.lost),
                   ),
-                  child: _selectedImage != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(11),
-                          child: Image.file(_selectedImage!, fit: BoxFit.cover),
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_a_photo_outlined, color: Theme.of(context).hintColor, size: 32),
-                            const SizedBox(height: 8),
-                            Text('Ajouter une photo', style: TextStyle(color: Theme.of(context).hintColor)),
-                          ],
-                        ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _TypeButton(
+                    label: 'TROUVÉ',
+                    icon: Icons.check_circle_outline_rounded,
+                    color: AppColors.found,
+                    bgColor: isDark
+                        ? AppColors.found.withOpacity(0.15)
+                        : AppColors.foundLight,
+                    isSelected: !isLost,
+                    onTap: () =>
+                        setState(() => _selectedType = PostType.found),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // ── Title ────────────────────────────────────────────────────
+            _SectionLabel(text: 'Titre de l\'objet'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _titleController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Ex : Chargeur MacBook, Sac à dos…',
+                prefixIcon:
+                    Icon(Icons.label_outline_rounded, size: 18),
               ),
-              const SizedBox(height: 16),
-              _buildLabel('Lieu (Étage)'),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedFloor,
-                hint: const Text('Sélectionner un étage'),
-                items: floors.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-                onChanged: _onFloorChanged,
-                validator: (v) => v == null ? 'Champ obligatoire' : null,
+              validator: (v) =>
+                  (v?.trim().isEmpty ?? true) ? 'Champ obligatoire' : null,
+            ),
+            const SizedBox(height: 16),
+
+            // ── Description ──────────────────────────────────────────────
+            _SectionLabel(text: 'Description'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _descriptionController,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Décrivez l\'objet, les circonstances…',
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(bottom: 60),
+                  child: Icon(Icons.description_outlined, size: 18),
+                ),
+                alignLabelWithHint: true,
               ),
-              const SizedBox(height: 16),
-              _buildLabel('Lieu (Salle/Zone)'),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedRoom,
-                hint: const Text('Sélectionner une salle'),
-                items: _availableRooms.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-                onChanged: (v) => setState(() => _selectedRoom = v),
-                validator: (v) => v == null ? 'Champ obligatoire' : null,
-              ),
-              const SizedBox(height: 32),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _submit,
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              validator: (v) =>
+                  (v?.trim().isEmpty ?? true) ? 'Champ obligatoire' : null,
+            ),
+            const SizedBox(height: 24),
+
+            // ── Image ────────────────────────────────────────────────────
+            Row(
+              children: [
+                _SectionLabel(text: 'Photo'),
+                const SizedBox(width: 6),
+                if (_selectedType == PostType.found)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.lostLight,
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: const Text(
+                      'Obligatoire',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.lost,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: _pickImage,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 160,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.surfaceElevatedDark
+                      : AppColors.surface,
+                  border: Border.all(
+                    color: _selectedImage != null
+                        ? activeColor
+                        : (isDark ? AppColors.borderDark : AppColors.border),
+                    width: _selectedImage != null ? 2 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: _selectedImage != null
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: Image.file(_selectedImage!,
+                                fit: BoxFit.cover),
+                          ),
+                          Positioned(
+                            top: 10,
+                            right: 10,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  setState(() => _selectedImage = null),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close_rounded,
+                                    size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
                       )
-                    : const Text('Publier'),
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.divider,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.add_photo_alternate_rounded,
+                              size: 22,
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Ajouter une photo',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Depuis votre galerie',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? AppColors.textTertiaryDark
+                                  : AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
-            ],
+            ),
+            const SizedBox(height: 24),
+
+            // ── Location ─────────────────────────────────────────────────
+            _SectionLabel(text: 'Lieu'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: _selectedFloor,
+              hint: const Text('Sélectionner un étage'),
+              decoration: const InputDecoration(
+                prefixIcon:
+                    Icon(Icons.apartment_rounded, size: 18),
+              ),
+              items: floors
+                  .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                  .toList(),
+              onChanged: _onFloorChanged,
+              validator: (v) => v == null ? 'Champ obligatoire' : null,
+            ),
+            const SizedBox(height: 12),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: _availableRooms.isEmpty
+                  ? const SizedBox.shrink()
+                  : DropdownButtonFormField<String>(
+                      key: ValueKey(_selectedFloor),
+                      value: _selectedRoom,
+                      hint: const Text('Sélectionner une salle / zone'),
+                      decoration: const InputDecoration(
+                        prefixIcon:
+                            Icon(Icons.meeting_room_rounded, size: 18),
+                      ),
+                      items: _availableRooms
+                          .map((r) =>
+                              DropdownMenuItem(value: r, child: Text(r)))
+                          .toList(),
+                      onChanged: (v) => setState(() => _selectedRoom = v),
+                      validator: (v) => v == null ? 'Champ obligatoire' : null,
+                    ),
+            ),
+            const SizedBox(height: 24),
+
+            // ── Contact (optional) ───────────────────────────────────────
+            _SectionLabel(text: 'Contact (optionnel)'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _contactController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                hintText: '06 XX XX XX XX',
+                prefixIcon:
+                    Icon(Icons.phone_outlined, size: 18),
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      // ── Submit button ─────────────────────────────────────────────────
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(
+            20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.surfaceDark : AppColors.surface,
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.dividerDark : AppColors.divider,
+            ),
           ),
+        ),
+        child: ElevatedButton(
+          onPressed: _isLoading ? null : _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: activeColor,
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                )
+              : Text('Publier l\'annonce ${isLost ? '🔴' : '🟢'}'),
         ),
       ),
     );
   }
+}
 
-  Widget _buildLabel(String text) {
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       text,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+        letterSpacing: 0.1,
+      ),
+    );
+  }
+}
+
+class _TypeButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color bgColor;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _TypeButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.bgColor,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? bgColor
+              : (isDark ? AppColors.surfaceDark : AppColors.surface),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected
+                ? color
+                : (isDark ? AppColors.borderDark : AppColors.border),
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: isSelected ? color : Colors.grey, size: 24),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: isSelected ? color : Colors.grey,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
