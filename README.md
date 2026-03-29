@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&pause=1000&color=3B82F6&center=true&vCenter=true&width=500&lines=Lost+%26+Found+ESTSB+%F0%9F%93%B1;Helping+students+find+what+matters." alt="Typing SVG" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&pause=1000&color=3B82F6&center=true&vCenter=true&width=600&lines=Lost+%26+Found+ESTSB+%F0%9F%93%B1;Helping+students+find+what+matters." alt="Typing SVG" />
 
 <br/>
 
@@ -12,7 +12,7 @@
 
 <br/>
 
-*A beautifully crafted Flutter app for ESTSB students to report and recover lost items on campus.*
+*Mobile app for ESTSB students to report and recover lost items.*
 
 </div>
 
@@ -162,22 +162,8 @@ Since this is a frontend-only demo:
 
 ---
 
-## 🎤 Presentation Talking Points
-
-> *"Designed for a small, trusted community."*
-
-> *"UI-first approach to maximize student adoption."*
-
-> *"Admin moderation ensures content reliability and safety."*
-
-> *"Backend intentionally excluded to focus on UX excellence and project management."*
-
-> *"Fully scalable architecture — adding a real backend requires minimal changes."*
-
----
-
 <div align="center">
 
-Built with ❤️ for ESTSB students · [École Supérieure de Technologie de Sidi Bennour](https://www.ucd.ac.ma)
+Built with ❤️ for ESTSB students ·[ Higher School of Technology SB](https://www.estsb.ucd.ac.ma/)
 
 </div>
